@@ -565,7 +565,7 @@ async function testHumidityLimitWarning() {
 
   // Controller ceiling 10 % at 50 °C, where the manual allows 55 %: warn.
   await device._syncWarnings({ ...base, maximumTargetHumidity: 10 });
-  assert.ok(/10 %/.test(device.__warning) && /55 %/.test(device.__warning), 'warning names the controller ceiling and the manual value');
+  assert.ok(/0 to 10/.test(device.__warning), 'warning names the 0-10 scale of the controller');
 
   // Ceiling as the manual says: no warning.
   await device._syncWarnings({ ...base, maximumTargetHumidity: 55 });
@@ -587,7 +587,7 @@ async function testHumidityLimitWarning() {
   // It joins the other banner conditions rather than replacing them.
   device.__capabilities.set('target_humidity', 0.1);
   await device._syncWarnings({ ...base, remoteSafetyState: 'notSafe', maximumTargetHumidity: 10 });
-  assert.ok(/UKU/.test(device.__warning) && /55 %/.test(device.__warning), 'humidity note sits next to the remote-disabled warning');
+  assert.ok(/UKU/.test(device.__warning) && /0 to 10/.test(device.__warning), 'humidity note sits next to the remote-disabled warning');
 
   // The existing "show warning banner" switch hides it too.
   device.__settings = { showWarningBanner: false };

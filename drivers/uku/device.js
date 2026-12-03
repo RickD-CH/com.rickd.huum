@@ -1390,11 +1390,13 @@ class HuumDevice extends Homey.Device {
   /**
    * A standing notice while the controller's own humidity ceiling
    * (`maximumTargetHumidity`) sits below what the UKU manual allows at the
-   * chosen temperature — live on a UQ4 with firmware 4.6.0-4: 10 % at 50 °C
-   * where the manual says 55 %. Anything above the ceiling is ignored by the
-   * sauna, so the slider promises more than the heater delivers. Empty when
-   * there is no steamer, no ceiling reported, or nothing is restricted (the
-   * ceiling at 90 °C is 10 % by the manual itself).
+   * chosen temperature — live on a UQ4 with firmware 4.6.0-4: 10 at 50 °C
+   * where the manual says 55 %. HUUM support confirmed (2026-12-03) that on
+   * such a controller (no humidity sensor) the API takes a steam intensity of
+   * 0-10, not a percentage, and anything above is dropped, so the % slider
+   * promises more than the API delivers. Empty when there is no steamer, no
+   * ceiling reported, or nothing is restricted (the ceiling at 90 °C is 10 by
+   * the manual itself).
    */
   _humidityLimitWarning(status) {
     if (!status || !this.hasCapability('target_humidity')) return '';
@@ -1405,7 +1407,7 @@ class HuumDevice extends Homey.Device {
     if (!temps.length) return '';
     const tableMax = Math.round(getMaxHumidityForTemperature(Math.max(...temps)));
     if (max >= tableMax) return '';
-    return this.homey.__('warnings.humidity_limited', { max, tableMax });
+    return this.homey.__('warnings.humidity_limited', { max });
   }
 
   async _syncSafetyAlarms(status) {

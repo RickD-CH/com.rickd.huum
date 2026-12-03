@@ -81,8 +81,14 @@ console.log('getMaxHumidity thresholds OK');
     'humidity goes out under both names — the controller only adopts it that way',
   );
   await api.turnOn({ temperature: 70, humidity: 0 });
-  assert.deepStrictEqual(capturedBody.body, { targetTemperature: 70 }, 'no humidity field at all for 0 / dry');
-  console.log('turnOn payload construction OK (rounds temperature, humidity under both names)');
+  assert.deepStrictEqual(
+    capturedBody.body,
+    { targetTemperature: 70, humidity: 0, targetHumidity: 0 },
+    'a dry start sends 0 on purpose: the controller keeps the last value, and 0 means off',
+  );
+  await api.turnOn({ temperature: 70 });
+  assert.deepStrictEqual(capturedBody.body, { targetTemperature: 70 }, 'no humidity given (sauna without steamer) -> no humidity field');
+  console.log('turnOn payload construction OK (rounds temperature, humidity under both names, explicit 0)');
 
   // _parseStatus mapping (static)
   const parsed = HuumApi._parseStatus({
