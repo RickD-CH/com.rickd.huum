@@ -92,7 +92,7 @@
     "de": "Das Widget kann jetzt einen Start planen, und die Feuchte eines Starts wird danach geprueft und bei Bedarf neu gesetzt."
   },
   "0.9.6": {
-    "en": "Fixed the humidity slider turning every value into 0 % or 100 %, and a start now asks for no more humidity than the sauna controller itself accepts.",
-    "de": "Der Feuchte-Regler machte aus jedem Wert 0 % oder 100 % - behoben, und ein Start fragt nicht mehr Feuchte an, als die Steuerung der Sauna selbst annimmt."
+    "en": "Fixed the humidity slider jumping to 0 % or 100 %; starts now respect the controller's 0-10 steam scale (with a device warning), and a dry start switches the steamer off.",
+    "de": "Der Feuchte-Regler sprang auf 0 % oder 100 % - behoben; Starts beachten die 0-10-Dampfskala der Steuerung (mit Warnung am Geraet), und ein trockener Start schaltet den Verdampfer aus."
   }
 }
