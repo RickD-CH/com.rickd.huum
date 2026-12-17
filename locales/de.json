@@ -15,7 +15,7 @@
   "warnings": {
     "remote_disabled": "Fernsteuerung deaktiviert — bestätige die Sicherheit am UKU-Bedienfeld, um die Sauna aus Homey zu starten.",
     "door_open": "Die Tür ist offen — schließe sie, um die Heizung einzuschalten.",
-    "humidity_limited": "Feuchte: Die HUUM-Schnittstelle nimmt die Dampfstärke dieser Steuerung nur von 0 bis __max__ an, nicht als Prozentwert, darum sendet die App höchstens __max__. Nach dem Start kann es eine Minute dauern, bis sie erscheint."
+    "humidity_limited": "Feuchte: Homey kann bei dieser Steuerung nur bis __max__ % setzen. Höhere Werte werden nicht gesendet — stell sie am Panel oder in der HUUM-App ein, Homey lässt sie unverändert."
   },
   "notifications": {
     "water_alarm_title": "__name__: Verdampfer braucht Wasser.",
@@ -24,7 +24,7 @@
     "booking_started": "__name__: Die geplante Sauna-Sitzung wurde gestartet.",
     "booking_failed": "__name__: Der geplante Start ist fehlgeschlagen — __error__",
     "humidity_reapplied": "__name__: Nach dem Start meldete die Sauna __reported__ % Ziel-Feuchtigkeit, daher wurde sie erneut auf __expected__ % gesetzt.",
-    "humidity_limited": "__name__: Die Steuerung dieser Sauna nimmt nur bis __max__ % Feuchtigkeit an, daher wurden die gewünschten __wanted__ % auf __max__ % gesetzt.",
+    "humidity_limited": "__name__: Homey kann nur bis __max__ % Feuchte setzen, darum wurden __wanted__ % nicht gesendet — der an der Sauna eingestellte Wert bleibt.",
     "humidity_not_applied": "__name__: Die Sauna meldet weiterhin __reported__ % Ziel-Feuchtigkeit statt __expected__ % — bitte am UKU-Panel prüfen."
   },
   "labels": {

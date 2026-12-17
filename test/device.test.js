@@ -593,7 +593,7 @@ async function testHumidityLimitWarning() {
 
   // Controller ceiling 10 % at 50 °C, where the manual allows 55 %: warn.
   await device._syncWarnings({ ...base, maximumTargetHumidity: 10 });
-  assert.ok(/0 to 10/.test(device.__warning), 'warning names the 0-10 scale of the controller');
+  assert.ok(/up to 10 %/.test(device.__warning), 'warning names what Homey can set');
 
   // Ceiling as the manual says: no warning.
   await device._syncWarnings({ ...base, maximumTargetHumidity: 55 });
@@ -615,7 +615,7 @@ async function testHumidityLimitWarning() {
   // It joins the other banner conditions rather than replacing them.
   device.__capabilities.set('target_humidity', 0.1);
   await device._syncWarnings({ ...base, remoteSafetyState: 'notSafe', maximumTargetHumidity: 10 });
-  assert.ok(/UKU/.test(device.__warning) && /0 to 10/.test(device.__warning), 'humidity note sits next to the remote-disabled warning');
+  assert.ok(/UKU/.test(device.__warning) && /up to 10 %/.test(device.__warning), 'humidity note sits next to the remote-disabled warning');
 
   // The existing "show warning banner" switch hides it too.
   device.__settings = { showWarningBanner: false };
@@ -1273,19 +1273,20 @@ async function testStartRespectsTheControllersOwnHumidityMaximum() {
   };
 
   // A UKU reporting a maximum of 10: 55 % would silently switch the steamer
-  // off, so the start asks for 10 and says so.
+  // off, and 10 would overwrite a value set on the panel. So the start leaves
+  // the humidity out and says so.
   let { device, sent } = make(10);
   await device.startWithProfile('profile2');
-  assert.strictEqual(sent[0].humidity, 10, 'the start asks for what the controller accepts, not the refused 55');
+  assert.strictEqual(sent[0].humidity, undefined, 'a wish above the limit is not sent at all');
   assert.strictEqual(device.homey.__notifications.length, 1, 'and the owner is told');
   assert.ok(/55 %/.test(device.homey.__notifications[0].excerpt) && /10 %/.test(device.homey.__notifications[0].excerpt));
-  assert.strictEqual(device._pendingHumidityCheck.humidity, 10, 'the after-start check expects the lowered value');
+  assert.strictEqual(device._pendingHumidityCheck, null, 'nothing was sent, so nothing is verified or re-sent');
 
   // A scheduled start is limited the same way.
   ({ device, sent } = make(10));
   device.__store.booking = { at: Date.now() - 1000, profile: 'profile2', temperature: null, humidity: null };
   await device._fireBooking();
-  assert.strictEqual(sent[0].humidity, 10);
+  assert.strictEqual(sent[0].humidity, undefined);
 
   // No maximum reported, or one that allows the wish: nothing changes.
   ({ device, sent } = make());
@@ -1305,9 +1306,32 @@ async function testStartRespectsTheControllersOwnHumidityMaximum() {
   // A maximum of 0 means no steam at all: nothing to announce.
   ({ device, sent } = make(0));
   await device.startWithProfile('profile2');
-  assert.strictEqual(sent[0].humidity, 0);
+  assert.strictEqual(sent[0].humidity, undefined);
   assert.strictEqual(device.homey.__notifications.length, 0);
   console.log('OK: a start never asks for more humidity than the controller itself says it accepts');
+}
+
+async function testHumiditySetOnThePanelIsNotOverwritten() {
+  const device = makeDevice({
+    capabilities: { thermostat_mode: 'heat', target_temperature: 50, target_humidity: 0.5, huum_target_humidity: 50 },
+  });
+  device._lastStatus = { temperature: 30, maximumTargetHumidity: 10, doorClosed: true };
+  const sent = [];
+  device.api = { turnOn: async (args) => { sent.push(args); return {}; }, getStatus: async () => { throw new Error('x'); } };
+  device._registerCapabilityListeners();
+
+  await device.triggerCapabilityListener('target_temperature', 53);
+  assert.strictEqual(sent[0].humidity, undefined, 'a temperature change sends no humidity');
+
+  // A value within the limit was sent, then someone chose 50 on the panel.
+  await device._start(50, 5);
+  device._pendingHumidityCheck.startedAt -= 30000;
+  await device._verifyHumidityAfterStart({
+    isHeating: true, targetTemperature: 50, targetHumidity: 50, maximumTargetHumidity: 10, temperature: 30,
+  });
+  assert.strictEqual(sent.length, 2, 'the panel value is not fought');
+  assert.strictEqual(device._pendingHumidityCheck, null);
+  console.log('OK: a humidity set on the panel is left alone');
 }
 
 async function testHumidityIsVerifiedAfterAStartAndSentAgainIfItDidNotStick() {
@@ -1639,6 +1663,7 @@ async function testReliableTargetHumidityFractionPrefersTheMirror() {
   await testWidgetSchedulesAStartOnTheHomeyClock();
   await testScheduledProfileStartPassesTemperatureAndHumidity();
   await testStartRespectsTheControllersOwnHumidityMaximum();
+  await testHumiditySetOnThePanelIsNotOverwritten();
   await testHumidityIsVerifiedAfterAStartAndSentAgainIfItDidNotStick();
   await testStaleBookingIsDroppedNotFired();
   await testFailedScheduledStartIsRecordedWithReason();

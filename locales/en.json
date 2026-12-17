@@ -15,7 +15,7 @@
   "warnings": {
     "remote_disabled": "Remote control disabled — confirm safety on the UKU panel to start the sauna from Homey.",
     "door_open": "The door is open — close it to switch on the heating.",
-    "humidity_limited": "Humidity: HUUM's interface takes this controller's steam intensity only from 0 to __max__, not as a percentage, so the app sends at most __max__. After a start it can take a minute to show."
+    "humidity_limited": "Humidity: Homey can only set up to __max__ % on this controller. Higher values are not sent — set them on the panel or in the HUUM app, Homey leaves them unchanged."
   },
   "notifications": {
     "water_alarm_title": "__name__: steamer needs water.",
@@ -24,7 +24,7 @@
     "booking_started": "__name__: the scheduled sauna session has started.",
     "booking_failed": "__name__: the scheduled start failed — __error__",
     "humidity_reapplied": "__name__: after the start the sauna reported __reported__ % target humidity, so it was set again to __expected__ %.",
-    "humidity_limited": "__name__: this sauna's controller only accepts up to __max__ % humidity, so the requested __wanted__ % was set to __max__ %.",
+    "humidity_limited": "__name__: Homey can only set up to __max__ % humidity, so __wanted__ % was not sent — the value set on the sauna stays.",
     "humidity_not_applied": "__name__: the sauna still reports __reported__ % target humidity instead of __expected__ % — please check it on the UKU panel."
   },
   "labels": {

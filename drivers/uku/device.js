@@ -759,8 +759,9 @@ class HuumDevice extends Homey.Device {
         await this._clearStartProfileOnManualChange();
         return;
       }
-      const humidity = this._getTargetHumidityPercent();
-      await this._start(value, humidity);
+      // The temperature only: a humidity sent along would overwrite what was
+      // set on the panel or in the HUUM app.
+      await this._start(value, undefined);
       await this._syncStatus().catch((err) => this.error('Post-action status refresh failed:', err.message));
     });
 
@@ -995,17 +996,19 @@ class HuumDevice extends Homey.Device {
       const tableMax = getMaxHumidityForTemperature(Math.max(Math.round(temperature), cabin));
       if (clampHumidity && numeric) humidity = Math.min(humidity, tableMax);
 
-      // The controller's own maximum is what it really accepts: above it the
-      // humidity of a start is silently reset to 0 (live: 55 % on a UKU that
-      // reports a maximum of 10 switched the steamer off). Home Assistant's
-      // humidity entity takes its range from the same field. A request above
-      // the manual's table is left alone so turnOn() still reports it.
+      // /start takes 0..maximumTargetHumidity only; above it the sauna starts
+      // without steam (live: 55 % on a UKU reporting a maximum of 10). The
+      // panel and the HUUM app can set more, and that value stays when a start
+      // leaves the field out (live: 50 % with a maximum of 10). So a wish above
+      // the limit is not sent at all — cutting it down would overwrite what was
+      // set there. A request above the manual's table is left alone so
+      // turnOn() still reports it.
       const controllerMax = last && typeof last.maximumTargetHumidity === 'number'
         ? Math.round(last.maximumTargetHumidity) : null;
       let limitedFrom = null;
       if (numeric && controllerMax != null && Math.round(humidity) > controllerMax && Math.round(humidity) <= tableMax) {
         limitedFrom = Math.round(humidity);
-        humidity = controllerMax;
+        humidity = undefined;
       }
       const args = { temperature, humidity };
       if (last && typeof last.temperature === 'number') args.currentTemperature = last.temperature;
@@ -1094,6 +1097,12 @@ class HuumDevice extends Homey.Device {
     // repeating a value it already refused.
     const accepted = typeof status.maximumTargetHumidity === 'number' ? Math.round(status.maximumTargetHumidity) : null;
     const wanted = pending.humidity;
+    // More than /start can set: somebody chose it on the panel or in the HUUM
+    // app meanwhile — not ours to overwrite.
+    if (accepted != null && Math.round(status.targetHumidity) > accepted && wanted <= accepted) {
+      this._pendingHumidityCheck = null;
+      return;
+    }
     if (accepted != null && accepted < wanted) {
       if (accepted < 1) { this._pendingHumidityCheck = null; return; }
       pending.humidity = accepted;
@@ -1397,10 +1406,8 @@ class HuumDevice extends Homey.Device {
    * A standing notice while the controller's own humidity ceiling
    * (`maximumTargetHumidity`) sits below what the UKU manual allows at the
    * chosen temperature — live on a UQ4 with firmware 4.6.0-4: 10 at 50 °C
-   * where the manual says 55 %. HUUM support confirmed (2026-12-03) that on
-   * such a controller (no humidity sensor) the API takes a steam intensity of
-   * 0-10, not a percentage, and anything above is dropped, so the % slider
-   * promises more than the API delivers. Empty when there is no steamer, no
+   * where the manual says 55 %. It limits /start only; the panel and the HUUM
+   * app set more, so the % slider promises more than this app can send. Empty when there is no steamer, no
    * ceiling reported, or nothing is restricted (the ceiling at 90 °C is 10 by
    * the manual itself).
    */
