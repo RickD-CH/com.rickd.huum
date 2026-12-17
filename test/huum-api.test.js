@@ -77,18 +77,23 @@ console.log('getMaxHumidity thresholds OK');
   assert.strictEqual(capturedBody.path, '/start');
   assert.deepStrictEqual(
     capturedBody.body,
-    { targetTemperature: 71, humidity: 25, targetHumidity: 25 },
-    'humidity goes out under both names — the controller only adopts it that way',
+    { targetTemperature: 71, humidity: 25 },
+    'only `humidity` is a request field (HUUM documentation 1.5)',
   );
   await api.turnOn({ temperature: 70, humidity: 0 });
   assert.deepStrictEqual(
     capturedBody.body,
-    { targetTemperature: 70, humidity: 0, targetHumidity: 0 },
+    { targetTemperature: 70, humidity: 0 },
     'a dry start sends 0 on purpose: the controller keeps the last value, and 0 means off',
   );
   await api.turnOn({ temperature: 70 });
   assert.deepStrictEqual(capturedBody.body, { targetTemperature: 70 }, 'no humidity given (sauna without steamer) -> no humidity field');
-  console.log('turnOn payload construction OK (rounds temperature, humidity under both names, explicit 0)');
+  const later = Math.floor(Date.now() / 1000) + 3600;
+  await api.turnOn({ temperature: 70, endDate: later });
+  assert.strictEqual(capturedBody.body.endDate, later, 'updating a running session keeps its end time');
+  await api.turnOn({ temperature: 70, endDate: 1000 });
+  assert.strictEqual(capturedBody.body.endDate, undefined, 'a past end time is not sent');
+  console.log('turnOn payload construction OK (rounds temperature, humidity, explicit 0, end time)');
 
   // _parseStatus mapping (static)
   const parsed = HuumApi._parseStatus({

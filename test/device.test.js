@@ -555,6 +555,34 @@ async function testRemoteSafetyBlocksStartAndWarns() {
   console.log('OK: remote-safety lock blocks a start and surfaces a device warning');
 }
 
+async function testDisabledSafetyLockDoesNotBlockAndUpdateKeepsEndTime() {
+  const device = makeDevice({ capabilities: { thermostat_mode: 'off', target_temperature: 80, alarm_contact: false } });
+  const sent = [];
+  device.api = { turnOn: async (args) => { sent.push(args); return {}; } };
+
+  // 'disabled' = the safety feature is off: nothing to confirm, no warning.
+  device._lastStatus = { remoteSafetyState: 'disabled' };
+  await device._start(80, undefined);
+  await device._syncWarnings({ remoteSafetyState: 'disabled', doorClosed: true });
+  assert.strictEqual(sent.length, 1, 'a start goes through while remote safety is disabled');
+  assert.ok(!device.__warning, 'no remote-disabled warning');
+  assert.strictEqual(sent[0].endDate, undefined, 'a fresh start sends no end time');
+
+  // Changing a running session sends the end it already has, read freshly.
+  const endDate = Math.floor(Date.now() / 1000) + 3600;
+  device._lastStatus = { isHeating: true, endDate: endDate + 999 };
+  device.api.getStatus = async () => ({ isHeating: true, endDate, doorClosed: true });
+  await device._start(85, undefined);
+  assert.strictEqual(sent[1].endDate, endDate);
+
+  // Stopped on the panel meanwhile: the old end time must not carry over.
+  device._lastStatus = { isHeating: true, endDate };
+  device.api.getStatus = async () => ({ isHeating: false, endDate, doorClosed: true });
+  await device._start(85, undefined);
+  assert.strictEqual(sent[2].endDate, undefined);
+  console.log('OK: disabled safety lock does not block; an update keeps the session end time');
+}
+
 async function testHumidityLimitWarning() {
   const device = makeDevice({
     capabilities: {
@@ -1583,6 +1611,7 @@ async function testReliableTargetHumidityFractionPrefersTheMirror() {
   await testHumiditySensorAbsentHidesMeasureHumidity();
   await testDoorSensorAbsentOverridesSafetyCheck();
   await testRemoteSafetyBlocksStartAndWarns();
+  await testDisabledSafetyLockDoesNotBlockAndUpdateKeepsEndTime();
   await testHumidityLimitWarning();
   await testRemoteStateTriggersOnEdge();
   await testFormatDeviceDateTimeUsesTheHomeyTimezone();

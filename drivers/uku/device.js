@@ -974,14 +974,15 @@ class HuumDevice extends Homey.Device {
     // fresh status first — the cached one can be minutes old, and the user
     // may have just confirmed safety on the panel.
     let last = this._lastStatus;
-    if (last && typeof last.remoteSafetyState === 'string'
-      && last.remoteSafetyState.toLowerCase() !== 'safe') {
+    // A cached "heating" is re-checked too: its endDate is sent along below,
+    // and a session stopped on the panel meanwhile must not hand its end time
+    // to a new one.
+    if (HuumDevice._isBlocked(last) || (last && last.isHeating)) {
       try {
         last = await this.api.getStatus();
         this._lastStatus = last;
       } catch (err) { /* fall through with the cached status */ }
-      if (last && typeof last.remoteSafetyState === 'string'
-        && last.remoteSafetyState.toLowerCase() !== 'safe') {
+      if (HuumDevice._isBlocked(last)) {
         const blockedErr = new Error(this.homey.__('errors.remote_disabled'));
         blockedErr.code = 'remote_disabled';
         throw blockedErr;
@@ -1008,6 +1009,8 @@ class HuumDevice extends Homey.Device {
       }
       const args = { temperature, humidity };
       if (last && typeof last.temperature === 'number') args.currentTemperature = last.temperature;
+      // Changing a running session keeps its shut-off time (see turnOn()).
+      if (last && last.isHeating && typeof last.endDate === 'number') args.endDate = last.endDate;
       if (!this._sensorPresent('door', this._lastStatus)) {
         // No door contact wired up → the API would otherwise report the
         // door as permanently open and block every start.
@@ -1117,6 +1120,7 @@ class HuumDevice extends Homey.Device {
         temperature: pending.temperature,
         humidity: pending.humidity,
         currentTemperature: status.temperature,
+        ...(typeof status.endDate === 'number' ? { endDate: status.endDate } : {}),
         safetyOverride: true,
       }));
     } catch (err) {
@@ -1331,8 +1335,10 @@ class HuumDevice extends Homey.Device {
 
   /** Whether the UKU currently refuses a remote start (safety not confirmed). */
   static _isBlocked(status) {
+    // 'notSafe' = confirm on the panel first; 'safe' = allowed; 'disabled' =
+    // the safety feature is switched off, so nothing blocks.
     return !!status && typeof status.remoteSafetyState === 'string'
-      && status.remoteSafetyState.toLowerCase() !== 'safe';
+      && status.remoteSafetyState.toLowerCase() === 'notsafe';
   }
 
   /** For the "remote start is/is not blocked" Flow condition. */
@@ -1368,7 +1374,7 @@ class HuumDevice extends Homey.Device {
       return;
     }
     const parts = [];
-    if (typeof status.remoteSafetyState === 'string' && status.remoteSafetyState.toLowerCase() !== 'safe') {
+    if (HuumDevice._isBlocked(status)) {
       parts.push(this.homey.__('warnings.remote_disabled'));
     }
     if (this.hasCapability('alarm_contact') && status.doorClosed === false) {
