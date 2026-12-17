@@ -129,6 +129,7 @@
             <div><label id="l-bk-temp">Temperature (°C)</label><input type="number" id="bk-temp" min="40" max="110" step="1" /></div>
             <div id="bk-hum-wrap"><label id="l-bk-hum">Humidity (%)</label><input type="number" id="bk-hum" min="0" max="90" step="5" /></div>
           </div>
+          <div class="notice" id="bk-hum-readonly" hidden></div>
           <label id="l-bk-stop">Auto-off after (hours, optional)</label>
           <input type="number" id="bk-stop" min="0" max="12" step="0.5" />
           <div class="btnrow">
@@ -167,6 +168,7 @@
           <summary id="l-limits-summary">Maximum humidity by temperature</summary>
           <table class="limits-table" id="limits-table"></table>
         </details>
+        <div class="notice" id="hum-readonly-notice" hidden></div>
         <div id="profiles"></div>
         <div class="btnrow">
           <button id="save-profiles" type="button" class="action">Save</button>
@@ -269,6 +271,7 @@
       kw: 'Ofenleistung (kW)', price: 'Strompreis pro kWh',
       priceHint: '0 lassen, um Kosten auszublenden. Nutzt einen per Flow gemeldeten Wert, sonst die kW-Schätzung.',
       save: 'Speichern', saved: 'Gespeichert', resetProfiles: 'Auf Standard zurücksetzen', noSteamer: 'kein Verdampfer',
+      humReadOnly: 'Die Feuchte kann aktuell nicht aus Homey übergeben werden. Bitte am Panel der Sauna oder in der HUUM-App einstellen.',
       limitsSummary: 'Maximal erlaubte Feuchte je Temperatur', limitsTempCol: 'Temperatur (°C)', limitsMaxCol: 'Max. Feuchte (%)',
       clampedNotice: 'Feuchte automatisch reduziert (Maximum für die gewählte Temperatur):', clampAt: 'bei',
       about: 'Unabhängige, inoffizielle App für HUUM-UKU-Saunas — nicht mit HUUM verbunden.',
@@ -316,6 +319,7 @@
       kw: 'Heater power (kW)', price: 'Electricity price per kWh',
       priceHint: 'Leave at 0 to hide costs. Uses a value fed in from a Flow when set, otherwise the kW estimate.',
       save: 'Save', saved: 'Saved', resetProfiles: 'Reset to defaults', noSteamer: 'no steamer',
+      humReadOnly: 'Humidity can currently not be set from Homey. Please set it on the sauna\'s panel or in the HUUM app.',
       limitsSummary: 'Maximum humidity allowed by temperature', limitsTempCol: 'Temperature (°C)', limitsMaxCol: 'Max humidity (%)',
       clampedNotice: 'Humidity automatically reduced (maximum for the chosen temperature):', clampAt: 'at',
       about: 'Independent, unofficial app for HUUM UKU saunas — not affiliated with HUUM.',
@@ -543,6 +547,9 @@
     function renderProfiles(cfg) {
       var hasSteamer = cfg.hasSteamer;
       var humLabel = hasSteamer ? T.hum : (T.hum + ' — ' + T.noSteamer);
+      var humLocked = !hasSteamer || cfg.humidityReadOnly;
+      setTxt('hum-readonly-notice', '⚠ ' + T.humReadOnly);
+      $('hum-readonly-notice').hidden = !(hasSteamer && cfg.humidityReadOnly);
       $('profiles').innerHTML = cfg.profiles.map(function (p, idx) {
         return '<div class="profile">'
           + '<div class="profile-num">' + T.profileN + ' ' + (idx + 1) + '</div>'
@@ -550,7 +557,7 @@
           + '<input type="text" data-p="' + idx + '" data-f="name" value="' + esc(p.name || '') + '" maxlength="40" />'
           + '<div class="grid2">'
           + '<div><label>' + T.temp + '</label><input type="number" data-p="' + idx + '" data-f="temperature" min="40" max="110" step="1" value="' + (p.temperature == null ? '' : p.temperature) + '" /></div>'
-          + '<div' + (hasSteamer ? '' : ' style="opacity:.45"') + '><label>' + humLabel + '</label><input type="number" data-p="' + idx + '" data-f="humidity" min="0" max="90" step="5" value="' + (p.humidity == null ? '' : p.humidity) + '" ' + (hasSteamer ? '' : 'disabled') + ' /></div>'
+          + '<div' + (humLocked ? ' style="opacity:.45"' : '') + '><label>' + humLabel + '</label><input type="number" data-p="' + idx + '" data-f="humidity" min="0" max="90" step="5" value="' + (p.humidity == null ? '' : p.humidity) + '" ' + (humLocked ? 'disabled' : '') + ' /></div>'
           + '</div></div>';
       }).join('');
     }
@@ -599,6 +606,11 @@
         sel.value = keep || 'manual';
       }
       $('bk-hum-wrap').style.display = (cfg && cfg.hasSteamer) ? '' : 'none';
+      var bkLocked = !!(cfg && cfg.humidityReadOnly);
+      $('bk-hum').disabled = bkLocked;
+      $('bk-hum-wrap').style.opacity = bkLocked ? '.45' : '';
+      setTxt('bk-hum-readonly', '⚠ ' + T.humReadOnly);
+      $('bk-hum-readonly').hidden = !(bkLocked && cfg.hasSteamer);
 
       var bk = cfg && cfg.booking;
       if (bk && bk.at) {
@@ -610,7 +622,7 @@
           withTxt = T.profileN + ' ' + (idx + 1) + (p.name ? ' · ' + p.name : '');
         } else {
           withTxt = (bk.temperature != null ? bk.temperature + ' °C' : '–')
-            + (bk.humidity ? ' · ' + bk.humidity + ' %' : '');
+            + (bk.humidity && !cfg.humidityReadOnly ? ' · ' + bk.humidity + ' %' : '');
         }
         if (bk.autoStopMinutes) withTxt += ' · ' + T.bkAutoOff + ' ' + (Math.round(bk.autoStopMinutes / 30) / 2) + ' h';
         setTxt('bk-with-val', withTxt);

@@ -237,6 +237,7 @@ class HuumDevice extends Homey.Device {
       remoteBlocked: HuumDevice._isBlocked(this._lastStatus),
       stats: this._statsModel(),
       hasSteamer: this.hasCapability('target_humidity'),
+      humidityReadOnly: HuumDevice.HUMIDITY_READ_ONLY,
     };
   }
 
@@ -769,6 +770,7 @@ class HuumDevice extends Homey.Device {
     // in the official HUUM app. Only present on saunas with a steamer.
     if (this.hasCapability('target_humidity')) {
       this.registerCapabilityListener('target_humidity', async (value) => {
+        if (HuumDevice.HUMIDITY_READ_ONLY) throw new Error(this.homey.__('errors.humidity_read_only'));
         let humidityPercent = Math.round(value * 100);
         if (!this._isHeating()) {
           // Keep it locally; it will be sent along with the next start. Any
@@ -990,7 +992,8 @@ class HuumDevice extends Homey.Device {
       }
     }
     try {
-      let humidity = humidityPercent;
+      // Read-only: nothing is sent, the value set on the sauna applies.
+      let humidity = HuumDevice.HUMIDITY_READ_ONLY ? undefined : humidityPercent;
       const numeric = typeof humidity === 'number' && !Number.isNaN(humidity);
       const cabin = last && typeof last.temperature === 'number' ? Math.round(last.temperature) : -Infinity;
       const tableMax = getMaxHumidityForTemperature(Math.max(Math.round(temperature), cabin));
@@ -1296,12 +1299,14 @@ class HuumDevice extends Homey.Device {
     // off they hold the owner's intent (a profile pick, a slider nudge).
     if (status.isHeating) {
       await this._setCapabilitySafe('target_temperature', status.targetTemperature);
-      if (typeof status.targetHumidity === 'number') {
-        // Homey's target_humidity is a 0-1 fraction shown as %, unlike
-        // measure_humidity which is a plain 0-100 reading.
-        await this._setCapabilitySafe('target_humidity', status.targetHumidity / 100);
-        await this._setCapabilitySafe('huum_target_humidity', status.targetHumidity);
-      }
+    }
+    // While read-only there is no owner's intent to keep: show the sauna's
+    // value when it is off too.
+    if ((status.isHeating || HuumDevice.HUMIDITY_READ_ONLY) && typeof status.targetHumidity === 'number') {
+      // Homey's target_humidity is a 0-1 fraction shown as %, unlike
+      // measure_humidity which is a plain 0-100 reading.
+      await this._setCapabilitySafe('target_humidity', status.targetHumidity / 100);
+      await this._setCapabilitySafe('huum_target_humidity', status.targetHumidity);
     }
     // _setCapabilitySafe is a no-op when the capability was removed (door
     // sensor declared absent), so no extra guard needed here.
@@ -1413,6 +1418,7 @@ class HuumDevice extends Homey.Device {
    */
   _humidityLimitWarning(status) {
     if (!status || !this.hasCapability('target_humidity')) return '';
+    if (HuumDevice.HUMIDITY_READ_ONLY) return this.homey.__('warnings.humidity_read_only');
     if (typeof status.maximumTargetHumidity !== 'number') return '';
     const max = Math.round(status.maximumTargetHumidity);
     const temps = [this.getCapabilityValue('target_temperature'), status.temperature]
@@ -1763,7 +1769,8 @@ class HuumDevice extends Homey.Device {
   }
 
   async _applyHumidityLimitNow(targetTemp, status) {
-    if (!this.hasCapability('target_humidity')) return;
+    // Read-only shows what the sauna holds; clamping would falsify it.
+    if (HuumDevice.HUMIDITY_READ_ONLY || !this.hasCapability('target_humidity')) return;
     const target = typeof targetTemp === 'number' ? targetTemp : this.getCapabilityValue('target_temperature');
     if (typeof target !== 'number') return;
     const current = status && typeof status.temperature === 'number' ? status.temperature : null;
@@ -1789,17 +1796,19 @@ class HuumDevice extends Homey.Device {
    * steamer duty cycle here rather than an independent sensor reading.
    */
   async _applyHumidityTileFix() {
-    if (this.getStoreValue('humidityTileFixApplied5') || typeof this.setCapabilityOptions !== 'function') return;
+    if (this.getStoreValue('humidityTileFixApplied6') || typeof this.setCapabilityOptions !== 'function') return;
     try {
       // A one-off, value-independent options push — safe, unlike doing this
       // together with a value clamp (see _applyHumidityLimit).
       if (this.hasCapability('target_humidity')) {
-        await this.setCapabilityOptions('target_humidity', TARGET_HUMIDITY_OPTIONS);
+        await this.setCapabilityOptions('target_humidity', {
+          ...TARGET_HUMIDITY_OPTIONS, setable: !HuumDevice.HUMIDITY_READ_ONLY,
+        });
       }
       if (this.hasCapability('measure_humidity')) {
         await this.setCapabilityOptions('measure_humidity', MEASURE_HUMIDITY_OPTIONS);
       }
-      await this.setStoreValue('humidityTileFixApplied5', true).catch(this.error);
+      await this.setStoreValue('humidityTileFixApplied6', true).catch(this.error);
     } catch (err) {
       this.error('Could not apply humidity tile fix:', err.message);
     }
@@ -1928,6 +1937,7 @@ class HuumDevice extends Homey.Device {
       measureTemperature: this.getCapabilityValue('measure_temperature') ?? null,
       targetTemperature: this.getCapabilityValue('target_temperature') ?? null,
       hasSteamer: this.hasCapability('target_humidity'),
+      humidityReadOnly: HuumDevice.HUMIDITY_READ_ONLY,
       targetHumidity: th,
       timeRemaining: this.getCapabilityValue('huum_time_remaining') ?? null,
       doorOpen: this.hasCapability('alarm_contact') ? !!this.getCapabilityValue('alarm_contact') : false,
@@ -1992,5 +2002,13 @@ class HuumDevice extends Homey.Device {
   }
 
 }
+
+// Humidity is read-only for now: HUUM's /start takes at most 10 on a UQ4 and
+// values sent that way fell back to 0 within seconds (live, 2026-12-17), while
+// the panel and the HUUM app hold the manual's percentages. So the app shows
+// the sauna's value and never sends one. Set to false once HUUM has fixed
+// /start, and bump the store key in _applyHumidityTileFix() so that the slider
+// becomes settable again.
+HuumDevice.HUMIDITY_READ_ONLY = true;
 
 module.exports = HuumDevice;

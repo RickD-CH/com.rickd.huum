@@ -493,6 +493,10 @@
           "en": "Start the sauna at [[temperature]] °C and [[humidity]] % humidity",
           "de": "Sauna mit [[temperature]] °C und [[humidity]] % Luftfeuchtigkeit starten"
         },
+        "hint": {
+          "en": "Humidity is currently not sent to the sauna — set it on the panel.",
+          "de": "Die Feuchte wird aktuell nicht an die Sauna übergeben — bitte am Panel einstellen."
+        },
         "args": [
           {
             "type": "device",
@@ -845,8 +849,8 @@
                 "de": "Warnbanner am Gerät anzeigen"
               },
               "hint": {
-                "en": "Shows the orange banner (\"remote control disabled\", \"door is open\", \"humidity is limited\") on the device page. Homey's warning banners can't be dismissed by hand — they clear on their own once the condition is gone. Turn this off to hide it entirely.",
-                "de": "Zeigt das orange Banner (\"Fernsteuerung deaktiviert\", \"Tür ist offen\", \"Feuchte eingeschränkt\") auf der Geräteseite. Homeys Warnbanner lassen sich nicht von Hand schließen — sie verschwinden von selbst, sobald die Ursache weg ist. Hier ausschalten, um es ganz auszublenden."
+                "en": "Shows the orange banner (\"remote control disabled\", \"door is open\", \"humidity only at the panel\") on the device page. Homey's warning banners can't be dismissed by hand — they clear on their own once the condition is gone. Turn this off to hide it entirely.",
+                "de": "Zeigt das orange Banner (\"Fernsteuerung deaktiviert\", \"Tür ist offen\", \"Feuchte nur am Panel\") auf der Geräteseite. Homeys Warnbanner lassen sich nicht von Hand schließen — sie verschwinden von selbst, sobald die Ursache weg ist. Hier ausschalten, um es ganz auszublenden."
               },
               "value": true
             }

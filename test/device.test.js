@@ -25,6 +25,9 @@ const APP_DIR = path.join(__dirname, '..');
 const enLocale = require(path.join(APP_DIR, 'locales', 'en.json'));
 
 const HuumDevice = require(path.join(APP_DIR, 'drivers', 'uku', 'device.js'));
+// Production ships with humidity read-only; the write path stays covered for
+// the day HUUM's /start takes it again.
+HuumDevice.HUMIDITY_READ_ONLY = false;
 const { HuumAuthError, HuumSafetyError, HuumApiError } = require(path.join(APP_DIR, 'lib', 'HuumApi.js'));
 
 function makeHomeyApi() {
@@ -243,7 +246,8 @@ async function testHumidityTileFixAppliesOnce() {
   assert.strictEqual(device.getCapabilityOptions('target_humidity').step, 0.05);
   assert.strictEqual(device.getCapabilityOptions('target_humidity').decimals, 2, 'a 0-1 fraction needs decimals, or every external set rounds to 0 or 1');
   assert.deepStrictEqual(device.getCapabilityOptions('measure_humidity').title, { en: 'Humidity', de: 'Feuchtigkeit' });
-  assert.strictEqual(device.getStoreValue('humidityTileFixApplied5'), true);
+  assert.strictEqual(device.getCapabilityOptions('target_humidity').setable, true, 'settable while humidity is writable');
+  assert.strictEqual(device.getStoreValue('humidityTileFixApplied6'), true);
 
   // Second call is a no-op (guarded by the store flag) — must not re-push.
   device.__capabilityOptions = {};
@@ -581,6 +585,40 @@ async function testDisabledSafetyLockDoesNotBlockAndUpdateKeepsEndTime() {
   await device._start(85, undefined);
   assert.strictEqual(sent[2].endDate, undefined);
   console.log('OK: disabled safety lock does not block; an update keeps the session end time');
+}
+
+async function testHumidityIsReadOnlyForNow() {
+  HuumDevice.HUMIDITY_READ_ONLY = true;
+  try {
+    const device = makeDevice({
+      capabilities: { thermostat_mode: 'off', target_temperature: 90, target_humidity: 0.3, huum_target_humidity: 30 },
+    });
+    device._lastStatus = { temperature: 24, doorClosed: true, maximumTargetHumidity: 10 };
+    const sent = [];
+    device.api = { turnOn: async (args) => { sent.push(args); return {}; }, getStatus: async () => { throw new Error('x'); } };
+    device._registerCapabilityListeners();
+
+    await device._start(90, 0);
+    await device._start(90, 55);
+    assert.ok(sent.every((args) => args.humidity === undefined), 'no humidity is ever sent, not even 0');
+    assert.strictEqual(device._pendingHumidityCheck, null);
+    await assert.rejects(
+      () => device.triggerCapabilityListener('target_humidity', 0.5),
+      (err) => err.message === enLocale.errors.humidity_read_only,
+      'the slider says where to set it instead',
+    );
+    assert.strictEqual(sent.length, 2);
+
+    await device._applyHumidityLimitNow(90, { temperature: 24 });
+    assert.strictEqual(device.getCapabilityValue('target_humidity'), 0.3, 'the shown value is not clamped');
+    await device._syncWarnings({ remoteSafetyState: 'safe', doorClosed: true, maximumTargetHumidity: 10 });
+    assert.strictEqual(device.__warning, enLocale.warnings.humidity_read_only);
+    assert.strictEqual(device.getConfig().humidityReadOnly, true);
+    assert.strictEqual(device.getWidgetState().humidityReadOnly, true);
+    console.log('OK: while read-only, humidity is shown but never sent');
+  } finally {
+    HuumDevice.HUMIDITY_READ_ONLY = false;
+  }
 }
 
 async function testHumidityLimitWarning() {
@@ -1636,6 +1674,7 @@ async function testReliableTargetHumidityFractionPrefersTheMirror() {
   await testDoorSensorAbsentOverridesSafetyCheck();
   await testRemoteSafetyBlocksStartAndWarns();
   await testDisabledSafetyLockDoesNotBlockAndUpdateKeepsEndTime();
+  await testHumidityIsReadOnlyForNow();
   await testHumidityLimitWarning();
   await testRemoteStateTriggersOnEdge();
   await testFormatDeviceDateTimeUsesTheHomeyTimezone();

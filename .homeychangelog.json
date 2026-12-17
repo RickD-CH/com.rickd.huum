@@ -92,7 +92,7 @@
     "de": "Das Widget kann jetzt einen Start planen, und die Feuchte eines Starts wird danach geprueft und bei Bedarf neu gesetzt."
   },
   "0.9.6": {
-    "en": "Humidity fixes: slider and dry start work, and a value set on the panel is no longer overwritten; changing a running session no longer restarts its shut-off timer.",
-    "de": "Feuchte-Korrekturen: Regler und trockener Start gehen, und ein am Panel eingestellter Wert wird nicht mehr ueberschrieben; Aenderungen im laufenden Betrieb verlaengern die Abschaltzeit nicht mehr."
+    "en": "Humidity is display-only for now (set it on the panel); changing a running session no longer restarts its shut-off timer.",
+    "de": "Die Feuchte wird vorerst nur angezeigt (Einstellen am Panel); Aenderungen im laufenden Betrieb verlaengern die Abschaltzeit nicht mehr."
   }
 }

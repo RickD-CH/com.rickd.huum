@@ -103,6 +103,7 @@
       plan: 'Start planen', planSave: 'Einplanen', planToday: 'Heute', planTomorrow: 'Morgen',
       planManual: 'Aktuelle Einstellungen', planBadTime: 'Bitte eine Uhrzeit wählen',
       planFailed: 'Planen nicht möglich',
+      humPanel: 'Feuchte aktuell nur am Panel einstellbar',
     } : {
       loading: 'Loading …', noSauna: 'No sauna paired', failed: 'Unreachable',
       off: 'Off', heating: 'Heating', idle: 'Ready', unavailable: 'Offline',
@@ -114,6 +115,7 @@
       plan: 'Schedule a start', planSave: 'Schedule', planToday: 'Today', planTomorrow: 'Tomorrow',
       planManual: 'Current settings', planBadTime: 'Please pick a time',
       planFailed: 'Could not schedule',
+      humPanel: 'Humidity: set it on the panel for now',
     };
 
     var HomeyRef = null;
@@ -280,6 +282,8 @@
         + '<span class="sub">← ' + esc(cur) + ' ' + esc(T.now) + '</span>'
         + humTxt
         + '</div>'
+        + (s.hasSteamer && s.humidityReadOnly
+          ? '<div class="warnline"><span>⚠ ' + esc(T.humPanel) + '</span></div>' : '')
         + bookingHtml
         + '<div class="btns">'
         + '<button class="off" data-on="0"' + (s.heating && !busy ? '' : ' disabled') + '>' + esc(T.off) + '</button>'
